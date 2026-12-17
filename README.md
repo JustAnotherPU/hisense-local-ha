@@ -2,7 +2,7 @@
 
 <img src="docs/media/dashboard.gif" alt="A washer dashboard in a tiled laundry room. It goes from Ready to Running with 37 minutes left, then to Done with 0.84 kWh and 62 L, then opens the Care tab" width="720">
 
-<sub>The author's own washer dashboard, a separate card that is not part of this repository. Sample data in a test page; nothing on the real machine moved.</sub>
+<sub>The washer dashboard card in [card/](card/). Sample data in a test page; nothing on the real machine moved.</sub>
 
 # hisense-local
 
@@ -44,7 +44,7 @@ The add-on cannot build new commands: it replays, byte for byte, frames the real
 
 ## Dashboard
 
-These pictures come from the author's Home Assistant dashboard. It is a custom card that runs on the entities this add-on creates, and it is not in this repository. The screenshots were taken in a test page with sample data, so the cycles and numbers are made up.
+These pictures come from the author's Home Assistant dashboard. It is a custom card that runs on the entities this add-on creates. It is in [card/](card/), with install steps in [card/README.md](card/README.md). The screenshots were taken in a test page with sample data, so the cycles and numbers are made up.
 
 <p align="center"><img src="docs/media/dashboard-programs.jpg" alt="Ready screen: the washer in the middle, a dial of program photos above it, a grid of 18 programs and the options on the right, temperature and spin at the bottom" width="720"><br>
 <sub>Ready: pick a program, options, temperature and spin, then Start.</sub></p>

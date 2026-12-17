@@ -1,0 +1,15 @@
+# Example configuration for hisense-glass-card. Every key is optional.
+# Copy what you need into your dashboard card.
+type: custom:hisense-glass-card
+language: en            # en or fr (default fr)
+model: Hisense WF5I1045BWQ   # default
+drum_clean_every: 30    # default; same as the add-on's drum_clean_every option
+# height: 900px         # default: fill the visible screen
+# cycles_url: /path/to/cycles.json   # optional cycle store, see README.md
+# entities:             # override any entity id, for example:
+#   state: sensor.washer_state
+#   program: select.washer_program
+#   plug: switch.washer_plug                  # your smart plug, if any
+#   power: sensor.washer_plug_power           # its power sensor
+#   quiet_hours: sensor.washer_quiet_hours    # state "22:00-07:00" shows the quiet-hours pill
+#   start_block: binary_sensor.washer_start_block   # "on" = start blocked
