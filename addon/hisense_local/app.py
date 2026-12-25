@@ -49,7 +49,8 @@ def pick_offsets(path, model):
     if not offsets and profile:
         log.info("no calibration yet: using the built-in %s readings", model)
         return profile
-    merged = {**{k: v for k, v in profile.items() if k in catalog.UNCALIBRATED}, **offsets}
+    # the file holds copies of these too (save_offsets writes every offset): an old copy must not win
+    merged = {**offsets, **{k: v for k, v in profile.items() if k in catalog.UNCALIBRATED}}
     ms, pm = offsets.get("machine_status"), profile.get("machine_status")
     if isinstance(ms, dict) and isinstance(pm, dict) and ms.get("at") == pm.get("at"):
         # the profile names State values a calibration never meets (other programs); calibration wins on the rest

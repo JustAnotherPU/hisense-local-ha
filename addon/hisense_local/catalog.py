@@ -108,6 +108,10 @@ SENSOR_NAMES = {  # field -> (name, unit)
     "cycle_energy": ("Cycle energy", "kWh"),
     "cycle_water": ("Cycle water", "L"),
 }
+SENSOR_CLASSES = {  # field -> (device class, state class); both start again at 0 with each cycle
+    "cycle_energy": ("energy", "total_increasing"),
+    "cycle_water": ("water", "total_increasing"),
+}
 STATUS_OFFSETS = {}
 # Read from the profile even after a calibration, which never looks for them.
 UNCALIBRATED = ("cycle_energy", "cycle_water")
@@ -134,7 +138,8 @@ PROFILES = {
         "AntiCrease": [22, 64, 64],
         "DownLight": [69, 8, 8],
         "minutes_left": 29,
-        "cycle_energy": {"sum": [[64, 0.01]]},
+        # byte 64 starts again at 0 after 0.99 kWh; the whole kWh are in byte 63 on the WD3S8043BB3 (#1)
+        "cycle_energy": {"sum": [[63, 1], [64, 0.01]], "needs": 64},
         "cycle_water": {"sum": [[65, 1], [66, 0.01]]},
         # the ready value depends on the program selected. All 18 programs selected in turn on 09/12/2026:
         # 71 Refresh, 111 Rinse + spin, 119 Baby care, 127 the other 15. Calibration only selects a few.
