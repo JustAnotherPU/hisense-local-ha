@@ -1,10 +1,10 @@
 # Limits
 
-Everything here comes from one machine.
+Everything here comes from one WF5I1045BWQ, except the [WD3S8043BB3](#wd3s8043bb3) section.
 
 ## Tested hardware
 
-One model: Hisense WF5I1045BWQ. Other models may use the same Wi-Fi module and protocol, but none
+Two models, one machine each: Hisense WF5I1045BWQ and Hisense WD3S8043BB3. Other models may use the same Wi-Fi module and protocol, but none
 has been tried. If you try one, please file a model report (see the README).
 
 ## Verified on the machine
@@ -41,7 +41,7 @@ only when a capture recorded them with both on and off. The lists above are all 
 ## Status readings
 
 The status frame carries the machine's settings and state, but where each value sits differs from
-model to model. The positions for the WF5I1045BWQ are built in and used when `model` is set to it.
+model to model. The positions for the WF5I1045BWQ and the WD3S8043BB3 are built in and used when `model` is set.
 On any other model a calibration finds them and writes `/data/status_offsets.json`. Until then,
 controls show the last acknowledged command and the status sensors (time left, state) do not
 appear.
@@ -59,6 +59,32 @@ those copies. Once they have dropped by one minute together twice while the wash
 is running, it keeps the first copy and saves it. The State sensor comes from the candidate bytes
 the test cycle left. A candidate that stops reading "running" during the wash is dropped. If more
 than one is left with a minute to go, the add-on keeps the one that names the most states.
+
+## WD3S8043BB3
+
+A washer-dryer, firmware S1882.6.03.11.SE. Checked on one machine:
+
+- The capture ran with the driver script against the real cloud: every program, temperature, spin
+  speed, delayed end, drying and extra rinse value got a frame. The cloud refused Stop on the first
+  try; sent again on its own, it was recorded.
+- These settings read back from the status: all 16 programs, temperature, spin, delay end, drying,
+  extra rinses, steam, prewash and time save.
+- A Drum clean cycle was followed to its end: State went from running to done, with the time left
+  at 0.
+
+Differences and gaps:
+
+- The time left has 16 bits, as a wash and dry runs for more than 255 minutes.
+- Accepted, but with no change in the status: anti-crease, child lock, cold wash, dose aid, drum
+  light, eco, gentle dry, half load, intensive wash, quicker, quiet, stain removal, UV light.
+- It has a delayed end instead of a delayed start. The start gate does not work out when the
+  machine would begin: with a delayed end set, quiet hours look at the moment Start is sent.
+- Extra rinse (switch) and Extra rinses (select) share one status byte, so learn mode leaves
+  commands for them unnamed.
+- After power-on it first asks a vendor address for its gateway over HTTPS. The add-on does not
+  answer that, so the log shows `no login` lines for about three minutes before the washer logs in.
+- Remote control has to be turned on at the machine before it takes commands. The status arrives
+  either way.
 
 ## Firmware
 

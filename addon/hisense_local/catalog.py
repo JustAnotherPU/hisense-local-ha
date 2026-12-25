@@ -48,6 +48,61 @@ SELECTS = {  # property -> (entity key, value names)
     "DelayStartTime": ("delay", DELAYS),
 }
 
+# The WD3S8043BB3 washer-dryer, 16 dial positions. Names from connectlife-ha's mapping of the
+# WD3S9043BB3 (025-1wj090913v0f), the 9 kg model of the same series; every id was accepted.
+WD3S_PROGRAMS = {
+    9: "Eco 40-60",
+    7: "Cotton",
+    8: "Synthetics",
+    42: "Auto",
+    41: "Power 49'",
+    11: "Quick 15'",
+    4: "Refresh",
+    5: "Allergy care",
+    16: "Baby care",
+    10: "Wool",
+    20: "Rinse + spin",
+    14: "Spin only",
+    6: "Drum clean",
+    1: "Cotton dry",
+    2: "Synthetics dry",
+    22: "Wash & dry 60'",
+}
+WD3S_SPINS = {v: SPINS[v] for v in (6, 8, 10, 12, 14, 0)}
+# "Off", not "None": Home Assistant reads a select option called None as "no value"
+WD3S_DELAY_ENDS = {**DELAYS, 0: "Off"}
+DRY_TIMES = {  # 1 to 3 are dryness levels, larger values are minutes
+    1: "Iron dry",
+    2: "Cupboard dry",
+    3: "Extra dry",
+    30: "30 min",
+    60: "60 min",
+    90: "90 min",
+    120: "120 min",
+    180: "180 min",
+    240: "240 min",
+    0: "Off",
+}
+EXTRA_RINSES = {1: "+1", 2: "+2", 3: "+3", 0: "Off"}
+
+# Models whose selects differ from SELECTS above.
+MODEL_SELECTS = {
+    "WD3S8043BB3": {
+        "Selected_program_ID": ("program", WD3S_PROGRAMS),
+        "temperature": ("temperature", TEMPERATURES),
+        "Spin_speed_rpm": ("spin", WD3S_SPINS),
+        "DelayEndTime": ("delay_end", WD3S_DELAY_ENDS),  # a delayed end instead of a delayed start
+        "dry_time": ("dry", DRY_TIMES),
+        "ExtraRinseNum": ("extra_rinses", EXTRA_RINSES),  # not extra_rinse: the Extra_Rinse switch has that key
+    },
+}
+
+
+def selects_for(model):
+    """The selects of a model; one without its own table gets the WF5I1045BWQ's."""
+    return MODEL_SELECTS.get(model, SELECTS)
+
+
 BUTTONS = {  # entity key -> (property, value)
     "start": ("Actions", 2),
     "pause": ("Remote_hold", 1),
@@ -83,6 +138,9 @@ ENTITY_NAMES = {
     "temperature": "Temperature",
     "spin": "Spin",
     "delay": "Delay start",
+    "delay_end": "Delay end",
+    "dry": "Drying",
+    "extra_rinses": "Extra rinses",
     "start": "Start",
     "pause": "Pause",
     "resume": "Resume",
@@ -127,7 +185,7 @@ DEFAULT_PROGRAM = 9
 
 
 # Status readings already settled on a tested model, used when no calibration has run.
-# A calibration file, when present, always wins.
+# A calibration file, when present, wins except on the fields in PINNED.
 PROFILES = {
     "WF5I1045BWQ": {
         "Selected_program_ID": {"at": 18, "map": {"26": 42, "27": 44, "33": 52, "37": 56, "38": 57}},
@@ -145,4 +203,36 @@ PROFILES = {
         # 71 Refresh, 111 Rinse + spin, 119 Baby care, 127 the other 15. Calibration only selects a few.
         "machine_status": {"at": 92, "map": {"127": "ready", "71": "ready", "111": "ready", "119": "ready", "64": "running", "74": "stopped"}},
     },
+    # Calibrated on 19/12/2026 (firmware S1882.6.03.11.SE), plus what a calibration cannot express.
+    "WD3S8043BB3": {
+        "Selected_program_ID": {"at": 18, "map": {"25": 41, "26": 42}},
+        "temperature": 19,
+        "Spin_speed_rpm": 20,
+        "DelayEndTime": 23,
+        # byte 25 is the mode (0 off, 1 to 3 the levels, 4 timed), byte 24 the level (32, 36, 40) or the
+        # minutes / 5. 36 is both Cupboard dry and 180 min, so it takes both bytes to name one.
+        # 408 (40 min) is the preset of Refresh and Wash & dry 60'; no recorded value sets it.
+        "dry_time": {"sum": [[24, 1], [25, 100]],
+                     "map": {"0": 0, "132": 1, "236": 2, "340": 3, "406": 30, "408": 40, "412": 60,
+                             "418": 90, "424": 120, "436": 180, "448": 240}},
+        "ExtraRinseNum": 68,
+        "Extra_Rinse": 68,
+        "Steam": [22, 128, 128],
+        "Prewash": [22, 16, 16],
+        "Time_Save": [22, 2, 2],
+        "minutes_left": {"word": 28},  # wash and dry runs past 255 minutes
+        "cycle_energy": {"sum": [[63, 1], [64, 0.01]]},  # 63 went 0 to 1 as 64 wrapped from 99, in two cycles
+        "cycle_water": {"sum": [[65, 1], [66, 0.01]]},
+        # 0x20 is idle with a program set, 0x40 running. The low nibble follows the program and options at
+        # rest (35 most, 34 prewash, 36 rinse + spin, 39 dry or spin only, 43 a delayed end) and moves on
+        # during a cycle (65, 67, 68, 71, 72 seen, 74 on the end screen).
+        "machine_status": {"at": 16, "map": {**{str(0x20 | i): "ready" for i in range(16)},
+                                             **{str(0x40 | i): "running" for i in range(16)},
+                                             "3": "stopped"}},
+    },
+}
+
+# Readings where the profile wins over a calibration, which has no way to find their form.
+PINNED = {
+    "WD3S8043BB3": ("dry_time", "Time_Save", "minutes_left", "machine_status"),
 }

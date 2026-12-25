@@ -73,8 +73,10 @@ and a settled State reading to name Start and Stop.
 
 ## Calibration
 
-Skip this section on a WF5I1045BWQ with `model` set: its readings are built in. A calibration
-still runs on that model if you turn it on, and its result then replaces the built-in one.
+Skip this section on a WF5I1045BWQ or WD3S8043BB3 with `model` set: its readings are built in. A
+calibration still runs on those models if you turn it on, and its result then replaces the built-in
+one. On the WD3S8043BB3, drying, time save, time left and State stay built in: they use forms a
+calibration cannot find.
 
 Turn `calibrate` on and start the add-on with the washer on, panel on, drum empty, door closed. It
 steps through programs, temperatures, spin speeds, delay values and options, compares the status
@@ -100,13 +102,14 @@ PYTHONPATH=addon python3 -m hisense_local selfcheck --decode FILE --expect 239
 All entities belong to one device. Controls are offered only for values that have a recorded frame,
 and are available only while both the add-on and the washer link are up.
 
-- Selects: program (18 dial positions), temperature, spin, delay start (0 to 24 h).
+- Selects: program (18 dial positions), temperature, spin, delay start (0 to 24 h). With `model` set
+  to `WD3S8043BB3`: its 16 programs, temperature, spin, delay end, drying and extra rinses.
 - Switches: any option recorded both on and off, plus child lock and drum light. Which options
   the test machine accepts is in [limits](limits.md).
 - Buttons: start, pause, resume, stop (recorded with `--with-cycle`).
 - Sensors: time left in minutes and State, which reads `ready`, `running`, `stopped`, `done` (end
   screen) or `off` (the washer stopped answering). They come from the built-in readings or a
-  calibration. Cycle energy and Cycle water (WF5I1045BWQ readings). Last cycle (a timestamp with
+  calibration. Cycle energy and Cycle water (built-in readings only). Last cycle (a timestamp with
   the cycle's details as attributes, on `hisense_local/last_cycle`). Cycles since drum clean and
   the binary sensor Drum clean due, when `drum_clean_every` is above 0. Diagnostics: last command
   result, recorded frames, session, mode.

@@ -91,14 +91,25 @@ def field_value(values, spec):
     for a flag stored as one bit of the inverted byte, or {"sum": [[offset, factor], ...]} for a
     number spread over several bytes (e.g. litres + centilitres). A 255 byte holds no value: it
     counts as 0, and the field is None when every byte is 255, or when the byte named by "needs" is.
+    A "sum" may carry a "map" for a value that only several bytes name together. {"word": offset} is
+    a 16-bit number, high byte first; there only a high byte of 255 holds no value, a low one is part
+    of the number.
     """
+    if isinstance(spec, dict) and "word" in spec:
+        at = spec["word"]
+        if at + 1 >= len(values) or values[at] == 255:
+            return None
+        return values[at] * 256 + values[at + 1]
     if isinstance(spec, dict) and "sum" in spec:
         if any(at >= len(values) for at, _ in spec["sum"]):
             return None
         if "needs" in spec and values[spec["needs"]] == 255:
             return None
         terms = [values[at] * factor for at, factor in spec["sum"] if values[at] != 255]
-        return round(sum(terms), 2) if terms else None
+        if not terms:
+            return None
+        total = round(sum(terms), 2)
+        return spec["map"].get(str(total), total) if "map" in spec else total
     if isinstance(spec, dict):
         raw = field_value(values, spec["at"])
         return None if raw is None else spec["map"].get(str(raw), raw)
@@ -110,17 +121,23 @@ def field_value(values, spec):
     return 1 if ((values[offset] + 1) & 0xFF) & mask == on else 0
 
 
+def valid_map(names):
+    return isinstance(names, dict) and all(isinstance(v, (int, str)) for v in names.values())
+
+
 def valid_spec(spec):
     """True when field_value can read spec without raising (specs come from a JSON file)."""
+    if isinstance(spec, dict) and "word" in spec:
+        return type(spec["word"]) is int and spec["word"] >= 0
     if isinstance(spec, dict) and "sum" in spec:
         terms = spec["sum"]
         return (isinstance(terms, list) and len(terms) > 0
                 and all(isinstance(t, list) and len(t) == 2 and type(t[0]) is int and t[0] >= 0
                         and type(t[1]) in (int, float) for t in terms)
-                and ("needs" not in spec or spec["needs"] in [t[0] for t in terms]))
+                and ("needs" not in spec or spec["needs"] in [t[0] for t in terms])
+                and ("map" not in spec or valid_map(spec["map"])))
     if isinstance(spec, dict):
-        return (type(spec.get("at")) is int and spec["at"] >= 0 and isinstance(spec.get("map"), dict)
-                and all(isinstance(v, (int, str)) for v in spec["map"].values()))
+        return type(spec.get("at")) is int and spec["at"] >= 0 and valid_map(spec.get("map"))
     if isinstance(spec, list):
         return len(spec) == 3 and all(type(x) is int for x in spec) and spec[0] >= 0
     return type(spec) is int and spec >= 0

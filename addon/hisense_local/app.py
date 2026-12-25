@@ -43,23 +43,25 @@ def load_offsets(path):
 
 def pick_offsets(path, model):
     """The calibration result, or the built-in readings for a tested model when none exists.
-    Readings no calibration step looks for always come from the built-in profile."""
+    Readings no calibration step looks for, or could express, always come from the built-in profile."""
     offsets = load_offsets(path)
     profile = {k: v for k, v in catalog.PROFILES.get(model, {}).items() if wire.valid_spec(v)}
     if not offsets and profile:
         log.info("no calibration yet: using the built-in %s readings", model)
         return profile
     # the file holds copies of these too (save_offsets writes every offset): an old copy must not win
-    merged = {**offsets, **{k: v for k, v in profile.items() if k in catalog.UNCALIBRATED}}
+    pinned = {k: v for k, v in profile.items() if k in catalog.PINNED.get(model, ())}
+    merged = {**offsets, **{k: v for k, v in profile.items() if k in catalog.UNCALIBRATED}, **pinned}
     ms, pm = offsets.get("machine_status"), profile.get("machine_status")
-    if isinstance(ms, dict) and isinstance(pm, dict) and ms.get("at") == pm.get("at"):
+    if ("machine_status" not in pinned and isinstance(ms, dict) and isinstance(pm, dict)
+            and ms.get("at") == pm.get("at")):
         # the profile names State values a calibration never meets (other programs); calibration wins on the rest
         merged["machine_status"] = {**ms, "map": {**pm["map"], **ms["map"]}}
     return merged
 
 
-def open_learner(path, share, offsets):
-    """A Learner for what calibration left open, or None. Never raises."""
+def open_learner(path, share, offsets, pinned=()):
+    """A Learner for what calibration left open and the profile does not pin, or None. Never raises."""
     from . import calibrate
     try:
         saved = load_json(path, {})
@@ -71,6 +73,7 @@ def open_learner(path, share, offsets):
                 return None
             # shortcut: a field the rebuild settles outright is not adopted; recalibrate to get it
             candidates = calibrate.derive(report.get("steps", []), report.get("timeline", []))[1]
+        candidates = {k: v for k, v in candidates.items() if k not in pinned}
         clock = offsets.get("minutes_left")
         learner = calibrate.Learner(candidates, clock=clock if type(clock) is int else None)
     except Exception as exc:  # a bad file only means nothing to learn
@@ -181,8 +184,9 @@ async def run_async(args, opts):
     data, gw, server, capture = await serve(args, opts, with_mqtt=True)
     client, host, port = mqtt_client(opts)
     path = os.path.join(args.data, "status_offsets.json")
-    offsets = pick_offsets(path, opts.get("model", ""))
-    learner = open_learner(path, args.share, offsets)
+    model = opts.get("model", "")
+    offsets = pick_offsets(path, model)
+    learner = open_learner(path, args.share, offsets, catalog.PINNED.get(model, ()))
 
     def save_offsets(found, left):
         sessionlib.write_private(path, {"offsets": found, "candidates": left, "at": time.time()})
@@ -192,7 +196,7 @@ async def run_async(args, opts):
                     learner=learner, save_offsets=save_offsets,
                     cycles=cyclelib.Store(os.path.join(args.data, "cycles.json")),
                     drum_clean_every=max(0, int(opts.get("drum_clean_every") or 0)),
-                    gate=Gate(opts.get("quiet_hours") or ""), model=opts.get("model", ""))
+                    gate=Gate(opts.get("quiet_hours") or ""), model=model)
     gw.on_status, gw.on_link, gw.on_heartbeat = bridge.on_status, bridge.on_link, bridge.on_heartbeat
     if capture is not None:
         capture.on_got = bridge.capture_got

@@ -58,6 +58,7 @@ class Bridge:
         self.drum_clean_every, self.clock = drum_clean_every, clock
         self.gate = gate if gate is not None else gatelib.Gate(zone=None)
         self.model, self.last_login, self.last_frame = model, None, None
+        self.catalog_selects = catalog.selects_for(model)
         self.unnamed_status = set()  # (State byte, program) pairs already logged as unnamed
         self.prev_status = None  # State of the last readable frame on this link; None after a (re)login
         self.cycle = None  # the cycle seen running: start, settings, last energy and water
@@ -70,14 +71,14 @@ class Bridge:
     # -- what to expose ------------------------------------------------------------
     def _plan(self):
         selects = {}
-        for prop, (key, names) in catalog.SELECTS.items():
+        for prop, (key, names) in self.catalog_selects.items():
             values = sorted(v for v in self.available.get(prop, ()) if v in names)
             if values:
                 selects[prop] = (key, {v: names[v] for v in values})
         button_props = {p for p, _ in catalog.BUTTONS.values()}
         switches = sorted(p for p, vals in self.available.items()
                           if vals >= {0, 1} and len(vals) == 2 and p not in button_props
-                          and p not in catalog.SELECTS and p not in catalog.NOT_EXPOSED)
+                          and p not in self.catalog_selects and p not in catalog.NOT_EXPOSED)
         buttons = {k: pv for k, pv in catalog.BUTTONS.items() if pv[1] in self.available.get(pv[0], ())}
         return selects, switches, buttons
 
@@ -124,7 +125,7 @@ class Bridge:
     def discovery(self):
         """[(topic, payload)] for the retained discovery messages."""
         device = {"ids": [DEVICE_ID], "name": "Washer",
-                  "mf": "Hisense", "mdl": "WF5I1045BWQ"}
+                  "mf": "Hisense", "mdl": self.model if self.model in catalog.PROFILES else "WF5I1045BWQ"}
         origin = {"name": "hisense-local", "sw": VERSION}
         top = {"avty": [{"t": f"{BASE}/alive"}], "stat_t": f"{BASE}/state"}
         cmps = self.components()
@@ -286,14 +287,17 @@ class Bridge:
             if value is not None:
                 self.cycle[key] = value
 
+    def value_name(self, prop, value):
+        return self.catalog_selects[prop][1].get(value)
+
     def finish(self):
         cycle, self.cycle, end = self.cycle, None, self.clock()
         start = cycle["start"]
         record = {"start": iso(start), "end": iso(end),
                   "duration_min": None if start is None else round((end - start) / 60),
-                  "program_id": cycle.get("program_id"), "program": catalog.PROGRAMS.get(cycle.get("program_id")),
-                  "temperature": catalog.TEMPERATURES.get(cycle.get("temperature")),
-                  "spin": catalog.SPINS.get(cycle.get("spin")),
+                  "program_id": cycle.get("program_id"), "program": self.value_name("Selected_program_ID", cycle.get("program_id")),
+                  "temperature": self.value_name("temperature", cycle.get("temperature")),
+                  "spin": self.value_name("Spin_speed_rpm", cycle.get("spin")),
                   "kwh": cycle.get("kwh"), "water_l": cycle.get("water_l")}
         log.info("cycle done: %s, %s min", record["program"], record["duration_min"])
         event = {k: record[k] for k in ("program", "duration_min", "kwh", "water_l", "end")}
