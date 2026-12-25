@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7
+
+- WD3S8043BB3 washer-dryer: set `model` to it for its 16 programs, 600 to 1400 rpm, delay end, drying and extra
+  rinses, with built-in status readings (16-bit time left, the two drying bytes, the program step as a Phase sensor).
+  Programs and settings are now kept per model; the WF5I1045BWQ and any other model keep the tables they had.
+
 ## 0.3.6
 
 - Cycle energy started again at 0 after 0.99 kWh. Seen on the test washer: a Drum clean that took
