@@ -343,8 +343,12 @@ class Bridge:
             out["machine_status"] = None  # a value no cycle has named yet
         if out.get("machine_status") == "running" and out.get("minutes_left") == 0:
             out["machine_status"] = "done"  # the end screen keeps the running value
+        if "phase" in out and not isinstance(out["phase"], str):
+            out["phase"] = None  # a step without a name
         if self.asleep and "machine_status" in out:
             out["machine_status"] = "off"
+            if "phase" in out:
+                out["phase"] = "idle"
         session = self.gateway.session
         mode = self.mode
         if self.capture is not None:

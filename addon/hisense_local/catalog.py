@@ -172,7 +172,7 @@ SENSOR_CLASSES = {  # field -> (device class, state class); both start again at 
 }
 STATUS_OFFSETS = {}
 # Read from the profile even after a calibration, which never looks for them.
-UNCALIBRATED = ("cycle_energy", "cycle_water")
+UNCALIBRATED = ("cycle_energy", "cycle_water", "phase")
 
 # Known durations (minutes) used by calibration to find the minutes-left byte.
 KNOWN_DURATIONS = {9: 239, 11: 15, 14: 12, 4: 19, 10: 55}
@@ -183,6 +183,22 @@ CALIBRATION_PROPS = ["Selected_program_ID", "temperature", "Spin_speed_rpm", "De
 QUICK_PROGRAM = 11
 DEFAULT_PROGRAM = 9
 
+
+# Program steps as the WD3S series numbers them, named after connectlife-ha's Current_program_phase
+# (025-1wj090913v0f). Seen on the WD3S8043BB3: 1, 3, 4, 7, 8 and 10.
+PHASES = {
+    1: "weighing",
+    2: "prewash",
+    3: "washing",
+    4: "rinsing",
+    5: "softening",
+    6: "anti-crease",
+    7: "spinning",
+    8: "drying",
+    9: "ventilating",
+    10: "finished",
+    11: "waiting",  # a delayed end is set and the program has not begun
+}
 
 # Status readings already settled on a tested model, used when no calibration has run.
 # A calibration file, when present, wins except on the fields in PINNED.
@@ -209,12 +225,12 @@ PROFILES = {
         "temperature": 19,
         "Spin_speed_rpm": 20,
         "DelayEndTime": 23,
-        # byte 25 is the mode (0 off, 1 to 3 the levels, 4 timed), byte 24 the level (32, 36, 40) or the
-        # minutes / 5. 36 is both Cupboard dry and 180 min, so it takes both bytes to name one.
+        # byte 25 is the mode (0 off, 1 to 3 the levels, 4 timed), byte 24 the planned minutes / 5. With a
+        # level the machine corrects byte 24 while it dries (36 to 30 seen), so only the mode counts there.
         # 408 (40 min) is the preset of Refresh and Wash & dry 60'; no recorded value sets it.
         "dry_time": {"sum": [[24, 1], [25, 100]],
-                     "map": {"0": 0, "132": 1, "236": 2, "340": 3, "406": 30, "408": 40, "412": 60,
-                             "418": 90, "424": 120, "436": 180, "448": 240}},
+                     "map": {"0": 0, **{str(100 * level + i): level for level in (1, 2, 3) for i in range(100)},
+                             "406": 30, "408": 40, "412": 60, "418": 90, "424": 120, "436": 180, "448": 240}},
         "ExtraRinseNum": 68,
         "Extra_Rinse": 68,
         "Steam": [22, 128, 128],
@@ -223,12 +239,13 @@ PROFILES = {
         "minutes_left": {"word": 28},  # wash and dry runs past 255 minutes
         "cycle_energy": {"sum": [[63, 1], [64, 0.01]]},  # 63 went 0 to 1 as 64 wrapped from 99, in two cycles
         "cycle_water": {"sum": [[65, 1], [66, 0.01]]},
-        # 0x20 is idle with a program set, 0x40 running. The low nibble follows the program and options at
-        # rest (35 most, 34 prewash, 36 rinse + spin, 39 dry or spin only, 43 a delayed end) and moves on
-        # during a cycle (65, 67, 68, 71, 72 seen, 74 on the end screen).
+        # 0x20 is idle with a program set, 0x40 running. The low nibble is the program step (PHASES); at
+        # rest it holds the step the program will begin with.
         "machine_status": {"at": 16, "map": {**{str(0x20 | i): "ready" for i in range(16)},
                                              **{str(0x40 | i): "running" for i in range(16)},
                                              "3": "stopped"}},
+        "phase": {"at": 16, "map": {**{str(i): "idle" for i in range(0x40)},
+                                    **{str(0x40 | step): name for step, name in PHASES.items()}}},
     },
 }
 

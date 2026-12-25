@@ -71,12 +71,15 @@ A washer-dryer, firmware S1882.6.03.11.SE. Checked on one machine:
   extra rinses, steam, prewash and time save.
 - A Drum clean cycle was followed to its end: State went from running to done, with the time left
   at 0.
+- Phase read weighing, washing, rinsing, spinning and drying during a cotton wash and dry. The other
+  steps are named after connectlife-ha's list for this series and have not been seen.
 
 Differences and gaps:
 
 - The time left has 16 bits, as a wash and dry runs for more than 255 minutes.
 - Accepted, but with no change in the status: anti-crease, child lock, cold wash, dose aid, drum
   light, eco, gentle dry, half load, intensive wash, quicker, quiet, stain removal, UV light.
+- The machine weighs the laundry for about a minute, but no status byte holds the weight.
 - It has a delayed end instead of a delayed start. The start gate does not work out when the
   machine would begin: with a delayed end set, quiet hours look at the moment Start is sent.
 - Extra rinse (switch) and Extra rinses (select) share one status byte, so learn mode leaves

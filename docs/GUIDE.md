@@ -109,7 +109,9 @@ and are available only while both the add-on and the washer link are up.
 - Buttons: start, pause, resume, stop (recorded with `--with-cycle`).
 - Sensors: time left in minutes and State, which reads `ready`, `running`, `stopped`, `done` (end
   screen) or `off` (the washer stopped answering). They come from the built-in readings or a
-  calibration. Cycle energy and Cycle water (built-in readings only). Last cycle (a timestamp with
+  calibration. Cycle energy and Cycle water (built-in readings only). On a WD3S8043BB3 also Phase, the program
+  step: `weighing`, `prewash`, `washing`, `rinsing`, `softening`, `spinning`, `drying`, `ventilating`,
+  `anti-crease`, `finished`, `waiting` (delayed end) or `idle`. Last cycle (a timestamp with
   the cycle's details as attributes, on `hisense_local/last_cycle`). Cycles since drum clean and
   the binary sensor Drum clean due, when `drum_clean_every` is above 0. Diagnostics: last command
   result, recorded frames, session, mode.

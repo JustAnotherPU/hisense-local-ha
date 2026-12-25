@@ -87,6 +87,15 @@ class WasherDryerReadingsTest(unittest.TestCase):
         for pair, want in seen.items():
             self.assertEqual(read("dry_time", frame(dry=pair)), want, pair)
 
+    def test_a_drying_level_survives_the_machines_own_correction(self):
+        self.assertEqual(read("dry_time", frame(state=72, dry=(30, 2))), 2)  # 180 cut to 150 minutes
+
+    def test_program_steps(self):
+        steps = ((35, "idle"), (43, "idle"), (3, "idle"), (65, "weighing"), (67, "washing"), (68, "rinsing"),
+                 (71, "spinning"), (72, "drying"), (74, "finished"), (75, "waiting"))
+        for raw, name in steps:
+            self.assertEqual(read("phase", frame(state=raw)), name, raw)
+
     def test_options_that_share_a_byte(self):
         for options, on in ((0, set()), (1, {"Time_Save"}), (16, {"Prewash"}), (128, {"Steam"}),
                             (145, {"Time_Save", "Prewash", "Steam"})):
@@ -113,12 +122,14 @@ class WasherDryerPickOffsetsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "status_offsets.json")
             self.assertEqual(app.pick_offsets(path, MODEL), profile)
+            self.assertIn("phase", catalog.UNCALIBRATED)
             found = {"temperature": 7, "Time_Save": 22, "minutes_left": 29,
                      "machine_status": {"at": 16, "map": {"3": "stopped", "35": "ready", "67": "running"}}}
             with open(path, "w") as fh:
                 json.dump({"offsets": found, "candidates": {"minutes_left": [29, 31, 33]}}, fh)
             got = app.pick_offsets(path, MODEL)
             self.assertEqual(got["temperature"], 7)
+            self.assertEqual(got["phase"], profile["phase"])
             for field in catalog.PINNED[MODEL]:
                 self.assertEqual(got[field], profile[field], field)
             self.assertIsNotNone(app.open_learner(path, tmp, {}))
@@ -159,6 +170,17 @@ class WasherDryerBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["Selected_program_ID"], "Power 49'")
         self.assertEqual((state["DelayEndTime"], state["dry_time"], state["ExtraRinseNum"]), ("3 h", "180 min", "+1"))
         self.assertEqual((state["minutes_left"], state["machine_status"]), (319, "ready"))
+
+    async def test_phase_sensor(self):
+        (_, payload), = self.bridge.discovery()
+        self.assertEqual((payload["cmps"]["phase"]["p"], payload["cmps"]["phase"]["name"]), ("sensor", "Phase"))
+        self.assertEqual(self.state(frame(state=72, dry=(30, 2)))["phase"], "drying")
+        self.assertEqual(self.client.last("hisense_local/state")["dry_time"], "Cupboard dry")
+        self.assertIsNone(self.state(frame(state=0x4F))["phase"])  # a step nobody has named
+        self.state(frame(state=74, minutes=(0, 0)))
+        self.bridge.no_ack_at, self.now = self.now, self.now + bridgelib.ASLEEP_AFTER
+        state = self.bridge.state()
+        self.assertEqual((state["machine_status"], state["phase"]), ("off", "idle"))
 
     async def test_a_long_wash_and_dry_is_done_once_at_the_end(self):
         self.state(frame(minutes=(1, 1)))
