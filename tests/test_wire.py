@@ -3,7 +3,7 @@ import os
 import random
 import unittest
 
-from hisense_local import wire
+from hisense_local import catalog, wire
 from tests import fakes
 
 
@@ -113,8 +113,8 @@ if __name__ == "__main__":
 
 
 class SumSpecTest(unittest.TestCase):
-    ENERGY = {"sum": [[64, 0.01]]}
-    WATER = {"sum": [[65, 1], [66, 0.01]]}
+    ENERGY = catalog.PROFILES["WF5I1045BWQ"]["cycle_energy"]
+    WATER = catalog.PROFILES["WF5I1045BWQ"]["cycle_water"]
 
     def values(self, **at):
         out = [0] * 100
@@ -127,8 +127,16 @@ class SumSpecTest(unittest.TestCase):
         self.assertEqual(wire.field_value(v, self.ENERGY), 0.28)
         self.assertEqual(wire.field_value(v, self.WATER), 24.35)
 
+    def test_energy_goes_on_after_0_99_kwh(self):
+        for b63, b64, kwh in ((0, 99, 0.99), (1, 2, 1.02), (3, 7, 3.07)):  # as logged on a WD3S8043BB3 (#1)
+            self.assertEqual(wire.field_value(self.values(b63=b63, b64=b64), self.ENERGY), kwh)
+        self.assertEqual(wire.field_value(self.values(b63=255, b64=28), self.ENERGY), 0.28)
+        for b63 in (0, 1, 255):  # the washer blanks its counter: no value, never 0 or a rounded-down one
+            self.assertIsNone(wire.field_value(self.values(b63=b63, b64=255), self.ENERGY))
+        self.assertFalse(wire.valid_spec({"sum": [[64, 0.01]], "needs": 200}))
+
     def test_255_holds_no_value(self):
-        v = self.values(b64=255, b65=255, b66=255)
+        v = self.values(b63=255, b64=255, b65=255, b66=255)
         self.assertIsNone(wire.field_value(v, self.ENERGY))
         self.assertIsNone(wire.field_value(v, self.WATER))
         self.assertEqual(wire.field_value(self.values(b65=12, b66=255), self.WATER), 12)
