@@ -24,7 +24,7 @@ The washer's Wi-Fi module logs in to an add-on on your network instead of the in
 
 hisense-local runs a Hisense washing machine without the vendor cloud. The add-on replays a login recorded once from the real cloud, reads the machine's status and exposes it over MQTT. It needs no cloud account at run time and does not touch the washer's firmware. From the first capture to replayed commands: [the full write-up on Everything Patched](https://everythingpatched.com/posts/hisense-local/).
 
-Supported models: WF5I1045BWQ only, so far. Does my model work? If you try another one, report
+Supported models: WF5I1045BWQ and the WD3S8043BB3 washer-dryer, so far. Does my model work? If you try another one, report
 the result with the [model report form](.github/ISSUE_TEMPLATE/model-report.yml).
 
 ## Features
@@ -109,7 +109,7 @@ On another model, run a [calibration](docs/GUIDE.md#calibration) first; [learn m
 | `mqtt_url` | `mqtt://core-mosquitto:1883` | Broker URL; `mqtts://` for TLS |
 | `mqtt_user`, `mqtt_password` | empty | Broker login. Leave empty with the Mosquitto add-on: the add-on asks Home Assistant for it |
 | `peer_ip` | empty | Accept the washer link only from this address (the router's, when it masquerades) |
-| `model` | `other` | `WF5I1045BWQ` uses the built-in status readings when no calibration has run |
+| `model` | `other` | `WF5I1045BWQ` and `WD3S8043BB3` use the built-in status readings when no calibration has run. `WD3S8043BB3` also brings its own programs and settings |
 | `discovery` | `device` | `device` (Home Assistant 2024.11+) or `per_entity` |
 | `active_session` | empty | Session to replay, by id or its first characters; empty uses the active one |
 | `capture_date` | empty | `YYYY-MM-DD`: arms a capture for that day only |
@@ -166,13 +166,13 @@ The add-on publishes only port 4444/tcp, for the washer link. Its panel opens in
 
 | | |
 | --- | --- |
-| Washer | One Hisense WF5I1045BWQ |
+| Washer | One Hisense WF5I1045BWQ, one Hisense WD3S8043BB3 washer-dryer |
 | Router | A UDM Pro Max, with `tools/unifi-redirect.sh` |
 | Session | Recorded with an earlier tool and imported |
 
 ## Known limits
 
-- One model checked. Other models may use the same module, but none has been tried.
+- Two models checked, one machine each. Other models may use the same module, but none has been tried.
 - Only recorded values can be sent.
 - With the cloud cut off, the washer gets no firmware updates. An update could end local control, so keep it off the internet.
 - The washer's clock shows the capture date. Relative delay start is not affected.

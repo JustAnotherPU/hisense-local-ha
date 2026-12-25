@@ -252,3 +252,19 @@ class ProfileTest(unittest.IsolatedAsyncioTestCase):
         cmps = bridge.discovery()[0][1]["cmps"]
         self.assertEqual(cmps["minutes_left"]["p"], "sensor")
         self.assertEqual(cmps["machine_status"]["name"], "State")
+        for key, unit, device_class in (("cycle_energy", "kWh", "energy"), ("cycle_water", "L", "water")):
+            self.assertEqual((cmps[key]["unit_of_meas"], cmps[key]["dev_cla"], cmps[key]["stat_cla"]),
+                             (unit, device_class, "total_increasing"))
+        self.assertNotIn("dev_cla", cmps["minutes_left"])
+
+    async def test_every_status_key_is_there_before_the_first_status(self):
+        from hisense_local import catalog
+        bridge = bridgelib.Bridge(StubClient(), asyncio.get_running_loop(),
+                                  StubGateway(fakes.FakeSession().session()),
+                                  offsets=dict(catalog.PROFILES["WF5I1045BWQ"]))
+        before = bridge.state()
+        for key in ("minutes_left", "machine_status", "cycle_energy", "cycle_water"):
+            self.assertIn(key, before)
+            self.assertIsNone(before[key])
+        bridge.on_status([0] * 100)
+        self.assertEqual(set(bridge.state()), set(before))

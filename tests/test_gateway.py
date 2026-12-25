@@ -81,6 +81,14 @@ class LoginTest(GatewayCase):
         self.assertEqual(await c.read(), self.fake.login["101"])
         self.assertEqual(self.statuses, [])
 
+    async def test_http_request_before_login_closed_at_once(self):
+        self.gw.login_timeout = 30
+        c = await self.washer()
+        await c.send(b"POST /crt/fetchLastestGa HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}")
+        self.assertTrue(await asyncio.wait_for(c.closed(), 2))
+        await self.ready_washer()  # the login on the next connection still works
+        self.assertTrue(self.gw.ready)
+
     async def test_heartbeat_and_silent_303(self):
         c = await self.ready_washer()
         await c.send(fakes.line({"id": 303, "token": self.fake.token, "err": 0}))

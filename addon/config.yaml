@@ -1,5 +1,5 @@
 name: Hisense Local
-version: "0.3.4"
+version: "0.3.7"
 slug: hisense_local
 image: "ghcr.io/justanotherpu/{arch}-hisense-local"
 description: Serves a Hisense washer at home and bridges it to MQTT
@@ -45,7 +45,7 @@ schema:
   mqtt_user: str?
   mqtt_password: password?
   peer_ip: str?
-  model: list(other|WF5I1045BWQ)
+  model: list(other|WF5I1045BWQ|WD3S8043BB3)
   discovery: list(device|per_entity)
   active_session: str?
   capture_date: str?

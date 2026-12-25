@@ -55,7 +55,6 @@ class PickOffsetsTest(unittest.TestCase):
                 json.dump({"offsets": {"temperature": 7}}, fh)
             got = app.pick_offsets(path, "WF5I1045BWQ")  # a calibration wins, except where it never looks
             self.assertEqual(set(got), {"temperature", "cycle_energy", "cycle_water"})
-            self.assertEqual(got["temperature"], 7)
             self.assertEqual(app.pick_offsets(path, "other"), {"temperature": 7})
             with open(path, "w") as fh:  # calibrated State byte: profile adds the names it lacks, never overrides
                 json.dump({"offsets": {"machine_status": {"at": 92, "map": {"127": "ready", "64": "stopped"}}}}, fh)
@@ -65,6 +64,12 @@ class PickOffsetsTest(unittest.TestCase):
             with open(path, "w") as fh:  # a State byte at another offset: profile names do not apply
                 json.dump({"offsets": {"machine_status": {"at": 5, "map": {"127": "ready"}}}}, fh)
             self.assertEqual(app.pick_offsets(path, "WF5I1045BWQ")["machine_status"], {"at": 5, "map": {"127": "ready"}})
+            with open(path, "w") as fh:  # as 0.3.4 saved it after a cycle taught it something
+                json.dump({"offsets": {"temperature": 7, "cycle_energy": {"sum": [[64, 0.01]]}}}, fh)
+            got = app.pick_offsets(path, "WF5I1045BWQ")
+            self.assertEqual((got["temperature"], got["cycle_energy"]),
+                             (7, app.catalog.PROFILES["WF5I1045BWQ"]["cycle_energy"]))
+            self.assertEqual(got["temperature"], 7)
 
 
 class OpenLearnerTest(unittest.TestCase):

@@ -20,6 +20,9 @@ def plan(labels):
     steps += [("temperature", v) for v in sorted(have.get("temperature", ()))]
     steps += [("Spin_speed_rpm", v) for v in sorted(have.get("Spin_speed_rpm", ()))]
     steps += [("DelayStartTime", v) for v in (1, 2, 3, 0)]
+    steps += [("DelayEndTime", v) for v in (1, 2, 3, 0)]
+    steps += [("dry_time", v) for v in (1, 2, 3, 30, 0)]
+    steps += [("ExtraRinseNum", v) for v in (1, 2, 0)]
     steps.append(("Selected_program_ID", 42))  # accepts most options
     for prop in catalog.CALIBRATION_PROPS:
         if prop not in catalog.SELECTS:

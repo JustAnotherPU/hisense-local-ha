@@ -7,7 +7,7 @@ through the add-on, which stores it under the label announced on capture/next.
 Needs the `connectlife` and `paho-mqtt` packages. Credentials come from the
 environment: CL_USER, CL_PASSWORD, MQTT_URL, MQTT_USER, MQTT_PASSWORD.
 
-  python tools/capture_drive.py --out ~/private/capture-run.json [--with-cycle]
+  python tools/capture_drive.py --out ~/private/capture-run.json [--model WD3S8043BB3] [--with-cycle]
 """
 import argparse
 import asyncio
@@ -24,12 +24,16 @@ from hisense_local import catalog  # noqa: E402
 BASE = "hisense_local"
 
 
-def steps(with_cycle):
-    out = [("Selected_program_ID", p) for p in catalog.PROGRAMS]
+def steps(with_cycle, model=""):
+    names = {prop: table for prop, (_, table) in catalog.selects_for(model).items()}
+    out = [("Selected_program_ID", p) for p in names["Selected_program_ID"]]
     out.append(("Selected_program_ID", 8))
-    out += [("temperature", t) for t in catalog.TEMPERATURES]
-    out += [("Spin_speed_rpm", s) for s in sorted(catalog.SPINS)]
-    out += [("DelayStartTime", h) for h in range(1, 25)] + [("DelayStartTime", 0)]
+    out += [("temperature", t) for t in names["temperature"]]
+    out += [("Spin_speed_rpm", s) for s in sorted(names["Spin_speed_rpm"])]
+    for prop in ("DelayStartTime", "DelayEndTime", "dry_time", "ExtraRinseNum"):
+        if prop == "dry_time" and prop in names:
+            out.append(("Selected_program_ID", 7))  # Cotton: washes, then dries
+        out += sorted(((prop, v) for v in names.get(prop, ())), key=lambda s: (s[1] == 0, s[1]))  # off comes last
     out.append(("Selected_program_ID", 42))
     for prop in catalog.SWITCH_NAMES:
         out += [(prop, 1), (prop, 0)]
@@ -58,6 +62,8 @@ def mqtt_listener():
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, help="results file, keep it outside the repo")
+    parser.add_argument("--model", default="", choices=["", "other", *catalog.PROFILES],
+                        help="step through this model's programs and settings (default: the WF5I1045BWQ's)")
     parser.add_argument("--with-cycle", action="store_true", help="also START/PAUSE/RESUME/STOP")
     parser.add_argument("--wait", type=float, default=10.0)
     args = parser.parse_args()
@@ -78,7 +84,7 @@ async def main():
         raise SystemExit("washer never became ready")
 
     results = []
-    for prop, value in steps(args.with_cycle):
+    for prop, value in steps(args.with_cycle, args.model):
         label = f"{prop}={value}"
         client.publish(f"{BASE}/capture/next", label, qos=0, retain=False)
         await asyncio.sleep(0.3)

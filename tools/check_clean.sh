@@ -7,7 +7,10 @@
 set -u
 cd "$(dirname "$0")/.."
 
-ALLOWED_MAIL='12965370\+JustAnotherPU@users\.noreply\.github\.com'
+# GitHub's private commit addresses, its own committer address, and the merge commit it makes to test a pull request
+ALLOWED='(^|[^A-Za-z0-9._%+-])[0-9]+\+[A-Za-z0-9-]+(\[bot\])?@users\.noreply\.github\.com($|[^A-Za-z0-9.-])
+^commit log: noreply@github\.com$
+^commit log: Merge [0-9a-f]{40} into [0-9a-f]{40}$'
 PATTERNS='[0-9a-fA-F]{32,}
 [A-Za-z0-9+/]{41,}={0,2}
 [A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
@@ -27,7 +30,7 @@ hits=$(printf '%s\n' "$PATTERNS" | while IFS= read -r re; do
     [ -z "$revs" ] || git grep -nIE -e "$re" $revs 2>/dev/null
     # commit messages and author/committer identities are published too
     git log --all --format='%an%n%ae%n%cn%n%ce%n%s%n%b' 2>/dev/null | grep -E -e "$re" | sed 's/^/commit log: /'
-done | grep -v 'synthetic-fixture' | grep -Ev "$ALLOWED_MAIL")
+done | grep -v 'synthetic-fixture' | grep -Ev "$ALLOWED")
 
 if [ -n "$hits" ]; then
     printf '%s\n' "$hits" | cut -c1-160

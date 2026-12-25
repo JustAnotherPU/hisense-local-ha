@@ -23,7 +23,7 @@ ASLEEP_AFTER = 200.0
 
 BASE = "hisense_local"
 DEVICE_ID = "hisense_local"
-VERSION = "0.3.4"  # keep equal to addon/config.yaml (tests/test_version.py)
+VERSION = "0.3.7"  # keep equal to addon/config.yaml (tests/test_version.py)
 # property and field names end up in MQTT topics and Home Assistant templates
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -58,6 +58,7 @@ class Bridge:
         self.drum_clean_every, self.clock = drum_clean_every, clock
         self.gate = gate if gate is not None else gatelib.Gate(zone=None)
         self.model, self.last_login, self.last_frame = model, None, None
+        self.catalog_selects = catalog.selects_for(model)
         self.unnamed_status = set()  # (State byte, program) pairs already logged as unnamed
         self.prev_status = None  # State of the last readable frame on this link; None after a (re)login
         self.cycle = None  # the cycle seen running: start, settings, last energy and water
@@ -70,14 +71,14 @@ class Bridge:
     # -- what to expose ------------------------------------------------------------
     def _plan(self):
         selects = {}
-        for prop, (key, names) in catalog.SELECTS.items():
+        for prop, (key, names) in self.catalog_selects.items():
             values = sorted(v for v in self.available.get(prop, ()) if v in names)
             if values:
                 selects[prop] = (key, {v: names[v] for v in values})
         button_props = {p for p, _ in catalog.BUTTONS.values()}
         switches = sorted(p for p, vals in self.available.items()
                           if vals >= {0, 1} and len(vals) == 2 and p not in button_props
-                          and p not in catalog.SELECTS and p not in catalog.NOT_EXPOSED)
+                          and p not in self.catalog_selects and p not in catalog.NOT_EXPOSED)
         buttons = {k: pv for k, pv in catalog.BUTTONS.items() if pv[1] in self.available.get(pv[0], ())}
         return selects, switches, buttons
 
@@ -101,6 +102,8 @@ class Bridge:
             cmps[field] = dict(both, p="sensor", name=label,
                                val_tpl=f"{{{{ value_json.{field} }}}}",
                                **({"unit_of_meas": unit} if unit else {}))
+            if field in catalog.SENSOR_CLASSES:
+                cmps[field]["dev_cla"], cmps[field]["stat_cla"] = catalog.SENSOR_CLASSES[field]
         if self.drum_clean_every:
             # history entities stay available while the washer sleeps: they need the add-on only
             cmps["cycles_since_drum_clean"] = dict(p="sensor", name=catalog.ENTITY_NAMES["cycles_since_drum_clean"],
@@ -122,7 +125,7 @@ class Bridge:
     def discovery(self):
         """[(topic, payload)] for the retained discovery messages."""
         device = {"ids": [DEVICE_ID], "name": "Washer",
-                  "mf": "Hisense", "mdl": "WF5I1045BWQ"}
+                  "mf": "Hisense", "mdl": self.model if self.model in catalog.PROFILES else "WF5I1045BWQ"}
         origin = {"name": "hisense-local", "sw": VERSION}
         top = {"avty": [{"t": f"{BASE}/alive"}], "stat_t": f"{BASE}/state"}
         cmps = self.components()
@@ -284,14 +287,17 @@ class Bridge:
             if value is not None:
                 self.cycle[key] = value
 
+    def value_name(self, prop, value):
+        return self.catalog_selects[prop][1].get(value)
+
     def finish(self):
         cycle, self.cycle, end = self.cycle, None, self.clock()
         start = cycle["start"]
         record = {"start": iso(start), "end": iso(end),
                   "duration_min": None if start is None else round((end - start) / 60),
-                  "program_id": cycle.get("program_id"), "program": catalog.PROGRAMS.get(cycle.get("program_id")),
-                  "temperature": catalog.TEMPERATURES.get(cycle.get("temperature")),
-                  "spin": catalog.SPINS.get(cycle.get("spin")),
+                  "program_id": cycle.get("program_id"), "program": self.value_name("Selected_program_ID", cycle.get("program_id")),
+                  "temperature": self.value_name("temperature", cycle.get("temperature")),
+                  "spin": self.value_name("Spin_speed_rpm", cycle.get("spin")),
                   "kwh": cycle.get("kwh"), "water_l": cycle.get("water_l")}
         log.info("cycle done: %s, %s min", record["program"], record["duration_min"])
         event = {k: record[k] for k in ("program", "duration_min", "kwh", "water_l", "end")}
@@ -326,8 +332,8 @@ class Bridge:
             value = self.current(prop)
             out[prop] = None if value is None else ("ON" if value else "OFF")
         for field, spec in self.offsets.items():
-            if field not in out and self.values is not None:
-                out[field] = wire.field_value(self.values, spec)
+            if field not in out:  # null before the first status: a missing key makes Home Assistant log a warning
+                out[field] = None if self.values is None else wire.field_value(self.values, spec)
         if "machine_status" in out and not isinstance(out["machine_status"], str):
             raw = out["machine_status"]
             key = (raw, out.get("Selected_program_ID"))
@@ -337,8 +343,12 @@ class Bridge:
             out["machine_status"] = None  # a value no cycle has named yet
         if out.get("machine_status") == "running" and out.get("minutes_left") == 0:
             out["machine_status"] = "done"  # the end screen keeps the running value
+        if "phase" in out and not isinstance(out["phase"], str):
+            out["phase"] = None  # a step without a name
         if self.asleep and "machine_status" in out:
             out["machine_status"] = "off"
+            if "phase" in out:
+                out["phase"] = "idle"
         session = self.gateway.session
         mode = self.mode
         if self.capture is not None:

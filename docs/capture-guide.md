@@ -129,6 +129,9 @@ It waits until the washer is online and ready, then steps through every program,
 speed, delay from 1 to 24 hours and back to none, and each option on and off. The results file
 says which steps were stored and which got no frame. Keep it outside the repository.
 
+On a WD3S8043BB3 add `--model WD3S8043BB3`, so it steps through that model's programs, delayed end,
+drying and extra rinses.
+
 Add `--with-cycle` to also record start, pause, resume and stop on the quick program. The drum
 really turns, so it must be empty. Without these frames Home Assistant gets no start, pause,
 resume or stop buttons.
@@ -155,7 +158,8 @@ mosquitto_pub -h 192.168.1.20 -u USER -P PASSWORD -t hisense_local/capture/next 
 Then make that one change in the app. The add-on confirms on `hisense_local/capture/got`. A setting
 that already has the value you pick sends nothing, so change away and back. The property names
 and values are the ones in the add-on's catalog (`Selected_program_ID`, `temperature`,
-`Spin_speed_rpm`, `DelayStartTime`, and option names such as `Prewash`).
+`Spin_speed_rpm`, `DelayStartTime`, and option names such as `Prewash`; on a WD3S8043BB3 also
+`DelayEndTime`, `dry_time` and `ExtraRinseNum`).
 
 ### How a capture ends
 
@@ -184,7 +188,7 @@ The washer then logs in again locally on the session that was active before. On 
 
    The redirect is applied before this rule, so the washer still reaches the add-on.
 
-On a WF5I1045BWQ with `model` set, the status sensors appear right away. On any other model, run a
+On a WF5I1045BWQ or WD3S8043BB3 with `model` set, the status sensors appear right away. On any other model, run a
 calibration (see the README) so they appear.
 
 ## Warnings

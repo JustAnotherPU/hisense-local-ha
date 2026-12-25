@@ -5,6 +5,7 @@ capture.py and is handed in only when the owner arms it.
 """
 import asyncio
 import logging
+import re
 import ssl
 
 from . import wire
@@ -13,6 +14,7 @@ log = logging.getLogger("gateway")
 
 READ_ERRORS = (asyncio.IncompleteReadError, asyncio.LimitOverrunError, asyncio.TimeoutError,
                ConnectionError, OSError, ValueError)
+HTTP_REQUEST = re.compile(rb"[A-Z]+ /\S* HTTP/1\.[01]\r\n")
 
 
 def server_context(cert, key):
@@ -102,7 +104,11 @@ class Gateway:
         await self._local(reader, writer)
 
     async def _wait_hello(self, reader):
-        """Read until a 101 arrives. Other frames are ignored, nothing is answered."""
+        """Read until a 101 arrives. Other frames are ignored, nothing is answered.
+
+        An HTTP request closes the connection: some washers send POST /crt/fetchLastestGa before they
+        log in, up to 18 times, and wait 5 s for an answer each time (#1).
+        """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.login_timeout
         while True:
@@ -115,6 +121,9 @@ class Gateway:
             try:
                 frame = wire.parse(raw)
             except wire.BadFrame:
+                if HTTP_REQUEST.fullmatch(raw):
+                    log.info("HTTP request before login: closing")
+                    return None
                 continue
             if frame.msg_id == 101:
                 return frame

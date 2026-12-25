@@ -4,6 +4,15 @@ Back to the [README](../README.md). "Offline" means the unit tests (`python3 -m 
 status frames built byte for byte in the WF5I1045BWQ layout and passed through the real frame
 decoder. "Live" means on the test washer.
 
+## Unreleased
+
+| Feature | Offline | Live |
+| --- | --- | --- |
+| Model tables: the WD3S8043BB3 gets its own programs, spin speeds, delay end, drying and extra rinses | `tests/test_models.py`: discovery, commands by name, any other model keeps the default tables | An earlier build with these tables fixed in place ran on a WD3S8043BB3. This version has not run on a machine yet |
+| WD3S8043BB3 readings | `tests/test_models.py`: values from the calibration report and from two cycles | Calibration, a Drum clean cycle to its end, and the first part of a cotton wash and dry |
+| Phase (program step) and drying levels that the machine corrects on the way | `tests/test_models.py` | Read from the status log of a Drum clean cycle and a cotton wash and dry; the sensor itself has not run yet |
+| 16-bit time left | `tests/test_models.py`: 257 to 254 minutes reads as running, done only at 0 | Not yet |
+
 ## 0.3.4
 
 | Feature | Offline | Live |
