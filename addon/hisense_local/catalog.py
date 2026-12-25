@@ -108,6 +108,10 @@ SENSOR_NAMES = {  # field -> (name, unit)
     "cycle_energy": ("Cycle energy", "kWh"),
     "cycle_water": ("Cycle water", "L"),
 }
+SENSOR_CLASSES = {  # field -> (device class, state class); both start again at 0 with each cycle
+    "cycle_energy": ("energy", "total_increasing"),
+    "cycle_water": ("water", "total_increasing"),
+}
 STATUS_OFFSETS = {}
 # Read from the profile even after a calibration, which never looks for them.
 UNCALIBRATED = ("cycle_energy", "cycle_water")

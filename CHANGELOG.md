@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.6
+
+- Cycle energy started again at 0 after 0.99 kWh. Seen on the test washer: a Drum clean that took
+  1.25 kWh at the plug was shown as 0.03 kWh. The whole kWh are now read from byte 63, as on the
+  WD3S8043BB3. On the WF5I1045BWQ, byte 63 itself has not been read in a cycle above 1 kWh yet.
+- Cycle energy and Cycle water have a device class and a state class, so Home Assistant keeps
+  long-term statistics for them and can offer them in the Energy dashboard.
+- Before the washer's first status, Time left, State, Cycle energy and Cycle water are sent as
+  unknown. They were missing, and Home Assistant logged a template warning for each one at start.
+- Some washers send an HTTP request (`POST /crt/fetchLastestGa`) before they log in and wait 5 s for
+  an answer, up to 18 times. The add-on now closes that connection at once.
+
+Thanks to 5muck1 for finding all four (#1).
+
 ## 0.3.4
 
 - The washer reports a different ready value depending on the program selected, so State showed

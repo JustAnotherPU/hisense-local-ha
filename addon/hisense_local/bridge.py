@@ -23,7 +23,7 @@ ASLEEP_AFTER = 200.0
 
 BASE = "hisense_local"
 DEVICE_ID = "hisense_local"
-VERSION = "0.3.4"  # keep equal to addon/config.yaml (tests/test_version.py)
+VERSION = "0.3.6"  # keep equal to addon/config.yaml (tests/test_version.py)
 # property and field names end up in MQTT topics and Home Assistant templates
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -101,6 +101,8 @@ class Bridge:
             cmps[field] = dict(both, p="sensor", name=label,
                                val_tpl=f"{{{{ value_json.{field} }}}}",
                                **({"unit_of_meas": unit} if unit else {}))
+            if field in catalog.SENSOR_CLASSES:
+                cmps[field]["dev_cla"], cmps[field]["stat_cla"] = catalog.SENSOR_CLASSES[field]
         if self.drum_clean_every:
             # history entities stay available while the washer sleeps: they need the add-on only
             cmps["cycles_since_drum_clean"] = dict(p="sensor", name=catalog.ENTITY_NAMES["cycles_since_drum_clean"],
@@ -326,8 +328,8 @@ class Bridge:
             value = self.current(prop)
             out[prop] = None if value is None else ("ON" if value else "OFF")
         for field, spec in self.offsets.items():
-            if field not in out and self.values is not None:
-                out[field] = wire.field_value(self.values, spec)
+            if field not in out:  # null before the first status: a missing key makes Home Assistant log a warning
+                out[field] = None if self.values is None else wire.field_value(self.values, spec)
         if "machine_status" in out and not isinstance(out["machine_status"], str):
             raw = out["machine_status"]
             key = (raw, out.get("Selected_program_ID"))
